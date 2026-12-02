@@ -1,0 +1,73 @@
+import 'package:campus_notify/features/chat/di.dart';
+import 'package:campus_notify/features/chat/domain/chat.dart';
+import 'package:campus_notify/features/chat/presentation/pages/chat_page.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+class _FakeAi implements AiService {
+  _FakeAi(this.chunks);
+
+  final List<String> chunks;
+
+  @override
+  Future<bool> isAvailable() async => true;
+
+  @override
+  Stream<String> ask(String prompt) async* {
+    for (final chunk in chunks) {
+      yield chunk;
+    }
+  }
+}
+
+Future<void> _pumpChat(
+  WidgetTester tester, {
+  required AiService primary,
+  AiService? fallback,
+}) async {
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        geminiAiServiceProvider.overrideWithValue(primary),
+        offlineAiServiceProvider.overrideWithValue(
+          fallback ?? _FakeAi(['offline']),
+        ),
+      ],
+      child: const MaterialApp(home: ChatPage()),
+    ),
+  );
+}
+
+void main() {
+  testWidgets('menampilkan pertanyaan dan jawaban AI', (tester) async {
+    await _pumpChat(
+      tester,
+      primary: _FakeAi(['Halo, ', 'ini asisten kampus.']),
+    );
+
+    await tester.enterText(find.byType(TextField), 'halo');
+    await tester.tap(find.byIcon(Icons.send));
+    await tester.pumpAndSettle();
+
+    expect(find.text('halo'), findsOneWidget);
+    expect(find.text('Halo, ini asisten kampus.'), findsOneWidget);
+  });
+
+  testWidgets('menolak pesan berisi data pribadi', (tester) async {
+    await _pumpChat(tester, primary: _FakeAi(['tidak boleh muncul']));
+
+    await tester.enterText(find.byType(TextField), 'NIK saya 3507123456789012');
+    await tester.tap(find.byIcon(Icons.send));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('tidak dikirim ke AI'), findsOneWidget);
+    expect(find.text('tidak boleh muncul'), findsNothing);
+  });
+
+  testWidgets('menampilkan kondisi kosong sebelum ada pesan', (tester) async {
+    await _pumpChat(tester, primary: _FakeAi(['x']));
+
+    expect(find.textContaining('Tanya apa saja'), findsOneWidget);
+  });
+}

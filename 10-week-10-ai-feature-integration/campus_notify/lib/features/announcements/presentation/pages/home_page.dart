@@ -103,6 +103,11 @@ class _HomePageState extends ConsumerState<HomePage> {
       title: const Text('Campus Notify'),
       actions: [
         IconButton(
+          tooltip: 'Tanya AI',
+          icon: const Icon(Icons.smart_toy_outlined),
+          onPressed: () => context.push(AppRoutes.chat),
+        ),
+        IconButton(
           tooltip: 'Segarkan',
           icon: const Icon(Icons.refresh),
           onPressed: () => ref.invalidate(announcementsProvider),
