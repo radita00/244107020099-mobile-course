@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
@@ -49,7 +50,39 @@ class GeminiAiService implements AiService {
   }
 
   @override
-  Stream<String> ask(String prompt) async* {
+  Stream<String> ask(String prompt) {
+    return _stream([
+      {
+        'role': 'user',
+        'parts': [
+          {'text': prompt},
+        ],
+      },
+    ]);
+  }
+
+  /// OCR dan image understanding memakai jalur yang sama: gambar dikirim
+  /// sebagai `inlineData` (base64) bersama instruksi teks.
+  @override
+  Stream<String> askWithImage({
+    required Uint8List bytes,
+    required String mimeType,
+    required ImageTask task,
+  }) {
+    return _stream([
+      {
+        'role': 'user',
+        'parts': [
+          {'text': task.prompt},
+          {
+            'inlineData': {'mimeType': mimeType, 'data': base64Encode(bytes)},
+          },
+        ],
+      },
+    ]);
+  }
+
+  Stream<String> _stream(List<Map<String, dynamic>> contents) async* {
     final key = (await readApiKey())?.trim();
     if (key == null || key.isEmpty) {
       throw const AiServiceException('API key belum diatur');
@@ -65,14 +98,7 @@ class GeminiAiService implements AiService {
               {'text': systemPrompt},
             ],
           },
-          'contents': [
-            {
-              'role': 'user',
-              'parts': [
-                {'text': prompt},
-              ],
-            },
-          ],
+          'contents': contents,
         },
         options: Options(
           responseType: ResponseType.stream,

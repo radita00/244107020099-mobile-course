@@ -1,5 +1,8 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../../domain/chat.dart';
 import '../../data/gemini_ai_service.dart';
@@ -16,6 +19,7 @@ class ChatPage extends ConsumerStatefulWidget {
 class _ChatPageState extends ConsumerState<ChatPage> {
   final _input = TextEditingController();
   final _scroll = ScrollController();
+  final _picker = ImagePicker();
 
   @override
   void dispose() {
@@ -40,6 +44,67 @@ class _ChatPageState extends ConsumerState<ChatPage> {
         curve: Curves.easeOut,
       );
     });
+  }
+
+  Future<void> _pickImage() async {
+    final source = await showModalBottomSheet<ImageSource>(
+      context: context,
+      builder: (_) => _Sheet(
+        options: const [
+          _SheetOption(
+            ImageSource.gallery,
+            Icons.photo_library,
+            'Pilih dari galeri',
+          ),
+          _SheetOption(
+            ImageSource.camera,
+            Icons.photo_camera,
+            'Ambil dari kamera',
+          ),
+        ],
+      ),
+    );
+    if (source == null || !mounted) return;
+
+    final XFile? file;
+    try {
+      file = await _picker.pickImage(
+        source: source,
+        maxWidth: 1280,
+        imageQuality: 80,
+      );
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Gagal membuka gambar: $error')));
+      }
+      return;
+    }
+    if (file == null || !mounted) return;
+
+    final task = await showModalBottomSheet<ImageTask>(
+      context: context,
+      builder: (_) => _Sheet(
+        options: [
+          for (final option in ImageTask.values)
+            _SheetOption(
+              option,
+              option == ImageTask.ocr
+                  ? Icons.text_fields
+                  : Icons.image_outlined,
+              option.label,
+            ),
+        ],
+      ),
+    );
+    if (task == null || !mounted) return;
+
+    final bytes = await file.readAsBytes();
+    if (!mounted) return;
+    await ref
+        .read(chatControllerProvider.notifier)
+        .sendImage(bytes: bytes, path: file.path, task: task);
   }
 
   Future<void> _openKeyDialog() async {
@@ -107,6 +172,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
             controller: _input,
             isSending: state.isSending,
             onSend: _submit,
+            onPickImage: _pickImage,
           ),
         ],
       ),
@@ -137,9 +203,29 @@ class _ChatBubble extends StatelessWidget {
           color: isUser ? scheme.primaryContainer : scheme.surfaceContainerHigh,
           borderRadius: BorderRadius.circular(14),
         ),
-        child: Text(
-          text,
-          style: TextStyle(color: isUser ? scheme.onPrimaryContainer : null),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (message.imagePath != null) ...[
+              ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: Image.file(
+                  File(message.imagePath!),
+                  height: 160,
+                  fit: BoxFit.cover,
+                  errorBuilder: (_, _, _) => const Icon(Icons.broken_image),
+                ),
+              ),
+              const SizedBox(height: 8),
+            ],
+            Text(
+              text,
+              style: TextStyle(
+                color: isUser ? scheme.onPrimaryContainer : null,
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -176,11 +262,13 @@ class _ChatInput extends StatelessWidget {
     required this.controller,
     required this.isSending,
     required this.onSend,
+    required this.onPickImage,
   });
 
   final TextEditingController controller;
   final bool isSending;
   final VoidCallback onSend;
+  final VoidCallback onPickImage;
 
   @override
   Widget build(BuildContext context) {
@@ -190,6 +278,11 @@ class _ChatInput extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
         child: Row(
           children: [
+            IconButton(
+              tooltip: 'Kirim gambar',
+              onPressed: isSending ? null : onPickImage,
+              icon: const Icon(Icons.image_outlined),
+            ),
             Expanded(
               child: TextField(
                 controller: controller,
@@ -274,6 +367,37 @@ class _ApiKeyDialogState extends State<_ApiKeyDialog> {
         ),
         FilledButton(onPressed: _save, child: const Text('Simpan')),
       ],
+    );
+  }
+}
+
+class _SheetOption<T> {
+  const _SheetOption(this.value, this.icon, this.label);
+
+  final T value;
+  final IconData icon;
+  final String label;
+}
+
+class _Sheet<T> extends StatelessWidget {
+  const _Sheet({required this.options});
+
+  final List<_SheetOption<T>> options;
+
+  @override
+  Widget build(BuildContext context) {
+    return SafeArea(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (final option in options)
+            ListTile(
+              leading: Icon(option.icon),
+              title: Text(option.label),
+              onTap: () => Navigator.of(context).pop(option.value),
+            ),
+        ],
+      ),
     );
   }
 }

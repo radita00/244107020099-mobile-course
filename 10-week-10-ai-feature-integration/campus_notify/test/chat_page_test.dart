@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:campus_notify/features/chat/di.dart';
 import 'package:campus_notify/features/chat/domain/chat.dart';
 import 'package:campus_notify/features/chat/presentation/pages/chat_page.dart';
@@ -18,6 +20,15 @@ class _FakeAi implements AiService {
     for (final chunk in chunks) {
       yield chunk;
     }
+  }
+
+  @override
+  Stream<String> askWithImage({
+    required Uint8List bytes,
+    required String mimeType,
+    required ImageTask task,
+  }) {
+    return ask(task.name);
   }
 }
 

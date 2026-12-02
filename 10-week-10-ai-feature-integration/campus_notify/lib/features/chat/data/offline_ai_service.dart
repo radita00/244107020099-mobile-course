@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import '../../announcements/domain/repositories/announcement_repository.dart';
 import '../domain/chat.dart';
 
@@ -12,6 +14,16 @@ class OfflineAiService implements AiService {
 
   @override
   Future<bool> isAvailable() async => true;
+
+  /// Mode offline tidak bisa membaca gambar; controller yang menampilkan pesan.
+  @override
+  Stream<String> askWithImage({
+    required Uint8List bytes,
+    required String mimeType,
+    required ImageTask task,
+  }) {
+    throw const AiServiceException('Mode offline tidak bisa membaca gambar');
+  }
 
   @override
   Stream<String> ask(String prompt) async* {

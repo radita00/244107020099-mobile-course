@@ -3,19 +3,45 @@
 /// Lapisan ini murni Dart: tidak mengimpor Flutter, Dio, atau penyimpanan.
 library;
 
+import 'dart:typed_data';
+
 enum ChatRole { user, assistant }
+
+/// Tugas yang bisa diminta untuk sebuah gambar.
+enum ImageTask {
+  ocr(
+    label: 'Baca teks',
+    prompt:
+        'Ekstrak semua teks yang terlihat pada gambar ini. Kembalikan teks '
+        'apa adanya, tanpa komentar tambahan.',
+  ),
+  describe(
+    label: 'Jelaskan gambar',
+    prompt:
+        'Jelaskan isi gambar ini dalam Bahasa Indonesia, maksimal 2 kalimat.',
+  );
+
+  const ImageTask({required this.label, required this.prompt});
+
+  final String label;
+  final String prompt;
+}
 
 class ChatMessage {
   const ChatMessage({
     required this.id,
     required this.role,
     required this.text,
+    this.imagePath,
     this.isStreaming = false,
   });
 
   final String id;
   final ChatRole role;
   final String text;
+
+  /// Path gambar lokal yang ikut dikirim (hanya pada pesan pengguna).
+  final String? imagePath;
   final bool isStreaming;
 
   ChatMessage copyWith({String? text, bool? isStreaming}) {
@@ -23,6 +49,7 @@ class ChatMessage {
       id: id,
       role: role,
       text: text ?? this.text,
+      imagePath: imagePath,
       isStreaming: isStreaming ?? this.isStreaming,
     );
   }
@@ -33,6 +60,13 @@ class ChatMessage {
 abstract interface class AiService {
   /// Mengirim [prompt] dan mengalirkan potongan jawaban.
   Stream<String> ask(String prompt);
+
+  /// Mengirim gambar beserta tugasnya (OCR atau deskripsi).
+  Stream<String> askWithImage({
+    required Uint8List bytes,
+    required String mimeType,
+    required ImageTask task,
+  });
 
   /// `true` kalau layanan siap dipakai tanpa fallback.
   Future<bool> isAvailable();

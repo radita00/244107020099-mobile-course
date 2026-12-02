@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../di.dart';
@@ -68,12 +70,12 @@ class ChatController extends Notifier<ChatState> {
     );
 
     try {
-      await _stream(ref.read(geminiAiServiceProvider), text, replyId);
+      await _collect(replyId, ref.read(geminiAiServiceProvider).ask(text));
       state = state.copyWith(isSending: false, offline: false);
     } catch (error) {
       _replace(replyId, '');
       try {
-        await _stream(ref.read(offlineAiServiceProvider), text, replyId);
+        await _collect(replyId, ref.read(offlineAiServiceProvider).ask(text));
         state = state.copyWith(
           isSending: false,
           offline: true,
@@ -91,9 +93,68 @@ class ChatController extends Notifier<ChatState> {
 
   void clear() => state = const ChatState();
 
-  Future<void> _stream(AiService service, String prompt, String id) async {
+  /// Mengirim gambar untuk OCR atau deskripsi.
+  Future<void> sendImage({
+    required Uint8List bytes,
+    required String path,
+    required ImageTask task,
+  }) async {
+    if (state.isSending) return;
+
+    final replyId = _nextId();
+    state = state.copyWith(
+      messages: [
+        ...state.messages,
+        ChatMessage(
+          id: _nextId(),
+          role: ChatRole.user,
+          text: task.label,
+          imagePath: path,
+        ),
+        ChatMessage(
+          id: replyId,
+          role: ChatRole.assistant,
+          text: '',
+          isStreaming: true,
+        ),
+      ],
+      isSending: true,
+    );
+
+    try {
+      await _collect(
+        replyId,
+        ref
+            .read(geminiAiServiceProvider)
+            .askWithImage(bytes: bytes, mimeType: _mimeType(path), task: task),
+      );
+      state = state.copyWith(isSending: false, offline: false);
+    } catch (error) {
+      final reason = error is AiServiceException
+          ? error.message
+          : 'layanan AI tidak tersedia';
+      _replace(
+        replyId,
+        'Gambar tidak bisa dibaca: $reason. Coba lagi saat online.',
+      );
+      state = state.copyWith(isSending: false, offline: true);
+    }
+  }
+
+  String _mimeType(String path) {
+    final extension = path.split('.').last.toLowerCase();
+    return switch (extension) {
+      'png' => 'image/png',
+      'webp' => 'image/webp',
+      'gif' => 'image/gif',
+      'heic' => 'image/heic',
+      _ => 'image/jpeg',
+    };
+  }
+
+  Future<void> _collect(String id, Stream<String> stream) async {
     final buffer = StringBuffer();
-    await for (final chunk in service.ask(prompt)) {
+    await for (final chunk in stream) {
       buffer.write(chunk);
       _replace(id, buffer.toString(), streaming: true);
     }

@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:campus_notify/features/chat/di.dart';
 import 'package:campus_notify/features/chat/domain/chat.dart';
 import 'package:campus_notify/features/chat/presentation/chat_controller.dart';
@@ -22,6 +24,15 @@ class FakeAiService implements AiService {
     for (final chunk in chunks) {
       yield chunk;
     }
+  }
+
+  @override
+  Stream<String> askWithImage({
+    required Uint8List bytes,
+    required String mimeType,
+    required ImageTask task,
+  }) {
+    return ask(task.name);
   }
 }
 
@@ -102,5 +113,48 @@ void main() {
     await container.read(chatControllerProvider.notifier).send('   ');
 
     expect(container.read(chatControllerProvider).messages, isEmpty);
+  });
+
+  test('mengirim gambar untuk OCR dan menyimpan path-nya', () async {
+    final container = _container(
+      primary: FakeAiService(chunks: ['Nama: Budi', '\nNIM: 244107020099']),
+      fallback: FakeAiService(chunks: ['offline']),
+    );
+
+    await container
+        .read(chatControllerProvider.notifier)
+        .sendImage(
+          bytes: Uint8List.fromList([1, 2, 3]),
+          path: '/tmp/ktm.jpg',
+          task: ImageTask.ocr,
+        );
+
+    final state = container.read(chatControllerProvider);
+    expect(state.messages, hasLength(2));
+    expect(state.messages.first.imagePath, '/tmp/ktm.jpg');
+    expect(state.messages.first.text, 'Baca teks');
+    expect(state.messages.last.text, 'Nama: Budi\nNIM: 244107020099');
+    expect(state.isSending, isFalse);
+  });
+
+  test('menampilkan pesan gagal saat gambar tidak bisa dibaca', () async {
+    final container = _container(
+      primary: FakeAiService(
+        error: const AiServiceException('API key belum diatur'),
+      ),
+      fallback: FakeAiService(chunks: ['offline']),
+    );
+
+    await container
+        .read(chatControllerProvider.notifier)
+        .sendImage(
+          bytes: Uint8List.fromList([1]),
+          path: '/tmp/foto.png',
+          task: ImageTask.describe,
+        );
+
+    final state = container.read(chatControllerProvider);
+    expect(state.messages.last.text, contains('Gambar tidak bisa dibaca'));
+    expect(state.offline, isTrue);
   });
 }
