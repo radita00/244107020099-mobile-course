@@ -20,6 +20,7 @@ class _ChatPageState extends ConsumerState<ChatPage> {
   final _input = TextEditingController();
   final _scroll = ScrollController();
   final _picker = ImagePicker();
+  bool _privacyAccepted = false;
 
   @override
   void dispose() {
@@ -82,6 +83,8 @@ class _ChatPageState extends ConsumerState<ChatPage> {
       return;
     }
     if (file == null || !mounted) return;
+    if (!await _confirmImagePrivacy()) return;
+    if (!mounted) return;
 
     final task = await showModalBottomSheet<ImageTask>(
       context: context,
@@ -105,6 +108,33 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     await ref
         .read(chatControllerProvider.notifier)
         .sendImage(bytes: bytes, path: file.path, task: task);
+  }
+
+  /// Peringatan sekali per sesi sebelum gambar dikirim ke Google.
+  Future<bool> _confirmImagePrivacy() async {
+    if (_privacyAccepted) return true;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Kirim gambar ke AI?'),
+        content: const Text(
+          'Gambar dikirim ke Google Gemini. Jangan kirim KTM, KTP, atau '
+          'dokumen berisi NIK, nomor telepon, dan alamat.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Lanjut'),
+          ),
+        ],
+      ),
+    );
+    if (ok == true) _privacyAccepted = true;
+    return ok == true;
   }
 
   Future<void> _openKeyDialog() async {

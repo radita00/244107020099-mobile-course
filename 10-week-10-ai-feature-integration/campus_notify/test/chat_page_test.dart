@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:campus_notify/features/chat/data/ai_quota.dart';
 import 'package:campus_notify/features/chat/di.dart';
 import 'package:campus_notify/features/chat/domain/chat.dart';
 import 'package:campus_notify/features/chat/presentation/pages/chat_page.dart';
@@ -32,6 +33,16 @@ class _FakeAi implements AiService {
   }
 }
 
+class _MemoryQuota implements QuotaStore {
+  final _values = <String, int>{};
+
+  @override
+  Future<int> read(String key) async => _values[key] ?? 0;
+
+  @override
+  Future<void> write(String key, int value) async => _values[key] = value;
+}
+
 Future<void> _pumpChat(
   WidgetTester tester, {
   required AiService primary,
@@ -44,6 +55,7 @@ Future<void> _pumpChat(
         offlineAiServiceProvider.overrideWithValue(
           fallback ?? _FakeAi(['offline']),
         ),
+        aiQuotaProvider.overrideWithValue(AiQuota(store: _MemoryQuota())),
       ],
       child: const MaterialApp(home: ChatPage()),
     ),

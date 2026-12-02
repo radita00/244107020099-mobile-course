@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:campus_notify/features/chat/data/ai_quota.dart';
 import 'package:campus_notify/features/chat/di.dart';
 import 'package:campus_notify/features/chat/domain/chat.dart';
 import 'package:campus_notify/features/chat/presentation/chat_controller.dart';
@@ -36,14 +37,28 @@ class FakeAiService implements AiService {
   }
 }
 
+class _MemoryQuota implements QuotaStore {
+  final _values = <String, int>{};
+
+  @override
+  Future<int> read(String key) async => _values[key] ?? 0;
+
+  @override
+  Future<void> write(String key, int value) async => _values[key] = value;
+}
+
 ProviderContainer _container({
   required AiService primary,
   required AiService fallback,
+  AiQuota? quota,
 }) {
   final container = ProviderContainer(
     overrides: [
       geminiAiServiceProvider.overrideWithValue(primary),
       offlineAiServiceProvider.overrideWithValue(fallback),
+      aiQuotaProvider.overrideWithValue(
+        quota ?? AiQuota(store: _MemoryQuota()),
+      ),
     ],
   );
   addTearDown(container.dispose);
@@ -180,4 +195,40 @@ void main() {
     expect(state.retry, isNotNull);
     expect(state.offline, isFalse);
   });
+
+  test('kuota habis membuat AI tidak dipanggil dan pakai data lokal', () async {
+    final primary = FakeAiService(chunks: ['dari AI']);
+    final container = _container(
+      primary: primary,
+      fallback: FakeAiService(chunks: ['dari data lokal']),
+      quota: AiQuota(store: _MemoryQuota(), limit: 0),
+    );
+
+    await container.read(chatControllerProvider.notifier).send('jadwal ujian');
+
+    final state = container.read(chatControllerProvider);
+    expect(primary.calls, 0);
+    expect(state.messages.last.text, 'dari data lokal');
+    expect(state.notice, contains('Kuota AI harian habis'));
+  });
+
+  test(
+    'pertanyaan yang sama dijawab dari cache tanpa panggil API lagi',
+    () async {
+      final primary = FakeAiService(chunks: ['2 pengumuman.']);
+      final container = _container(
+        primary: primary,
+        fallback: FakeAiService(chunks: ['offline']),
+      );
+      final controller = container.read(chatControllerProvider.notifier);
+
+      await controller.send('ada pengumuman?');
+      await controller.send('ada pengumuman?');
+
+      final state = container.read(chatControllerProvider);
+      expect(primary.calls, 1);
+      expect(state.messages.last.text, '2 pengumuman.');
+      expect(state.notice, contains('cache'));
+    },
+  );
 }

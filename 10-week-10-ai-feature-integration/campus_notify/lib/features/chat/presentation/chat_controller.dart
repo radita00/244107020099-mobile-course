@@ -44,6 +44,10 @@ class ChatState {
 class ChatController extends Notifier<ChatState> {
   int _sequence = 0;
 
+  /// Cache jawaban per pertanyaan (session) supaya pertanyaan sama tidak
+  /// memakan kuota dua kali.
+  final _answers = <String, String>{};
+
   @override
   ChatState build() => const ChatState();
 
@@ -76,8 +80,33 @@ class ChatController extends Notifier<ChatState> {
       isSending: true,
     );
 
+    final cached = _answers[text];
+    if (cached != null) {
+      _replace(replyId, cached);
+      state = state.copyWith(
+        isSending: false,
+        notice: 'Jawaban dari cache lokal, tanpa memanggil API.',
+      );
+      return;
+    }
+
+    final quota = ref.read(aiQuotaProvider);
+    if (!await quota.canUse()) {
+      await _answerLocally(
+        replyId,
+        text,
+        'Kuota AI harian habis (${quota.limit}/hari). Memakai data lokal.',
+      );
+      return;
+    }
+
     try {
-      await _collect(replyId, ref.read(geminiAiServiceProvider).ask(text));
+      final answer = await _collect(
+        replyId,
+        ref.read(geminiAiServiceProvider).ask(text),
+      );
+      _answers[text] = answer;
+      await quota.consume();
       state = state.copyWith(
         isSending: false,
         offline: false,
@@ -85,25 +114,38 @@ class ChatController extends Notifier<ChatState> {
       );
     } catch (error) {
       _replace(replyId, '');
-      try {
-        await _collect(replyId, ref.read(offlineAiServiceProvider).ask(text));
-        state = state.copyWith(
-          isSending: false,
-          offline: true,
-          clearRetry: true,
-          notice: 'Layanan AI tidak tersedia ($error). Memakai mode offline.',
-        );
-      } catch (_) {
-        _replace(
-          replyId,
-          'Layanan AI dan data lokal tidak tersedia. Coba lagi nanti.',
-        );
-        state = state.copyWith(
-          isSending: false,
-          offline: true,
-          retry: () => send(text),
-        );
-      }
+      await _answerLocally(
+        replyId,
+        text,
+        'Layanan AI tidak tersedia ($error). Memakai mode offline.',
+      );
+    }
+  }
+
+  /// Jawaban dari data lokal; dipakai saat kuota habis atau API gagal.
+  Future<void> _answerLocally(
+    String replyId,
+    String text,
+    String notice,
+  ) async {
+    try {
+      await _collect(replyId, ref.read(offlineAiServiceProvider).ask(text));
+      state = state.copyWith(
+        isSending: false,
+        offline: true,
+        clearRetry: true,
+        notice: notice,
+      );
+    } catch (_) {
+      _replace(
+        replyId,
+        'Layanan AI dan data lokal tidak tersedia. Coba lagi nanti.',
+      );
+      state = state.copyWith(
+        isSending: false,
+        offline: true,
+        retry: () => send(text),
+      );
     }
   }
 
@@ -137,6 +179,19 @@ class ChatController extends Notifier<ChatState> {
       isSending: true,
     );
 
+    final quota = ref.read(aiQuotaProvider);
+    if (!await quota.canUse()) {
+      _replace(
+        replyId,
+        'Kuota AI harian habis (${quota.limit}/hari). Coba lagi besok.',
+      );
+      state = state.copyWith(
+        isSending: false,
+        notice: 'Kuota AI harian habis.',
+      );
+      return;
+    }
+
     try {
       await _collect(
         replyId,
@@ -144,6 +199,7 @@ class ChatController extends Notifier<ChatState> {
             .read(geminiAiServiceProvider)
             .askWithImage(bytes: bytes, mimeType: _mimeType(path), task: task),
       );
+      await quota.consume();
       state = state.copyWith(
         isSending: false,
         offline: false,
@@ -178,13 +234,14 @@ class ChatController extends Notifier<ChatState> {
     };
   }
 
-  Future<void> _collect(String id, Stream<String> stream) async {
+  Future<String> _collect(String id, Stream<String> stream) async {
     final buffer = StringBuffer();
     await for (final chunk in stream) {
       buffer.write(chunk);
       _replace(id, buffer.toString(), streaming: true);
     }
     _replace(id, buffer.toString());
+    return buffer.toString();
   }
 
   void _replace(String id, String text, {bool streaming = false}) {
