@@ -70,8 +70,8 @@ class _ChatPageState extends ConsumerState<ChatPage> {
     try {
       file = await _picker.pickImage(
         source: source,
-        maxWidth: 1280,
-        imageQuality: 80,
+        maxWidth: 1024,
+        imageQuality: 70,
       );
     } catch (error) {
       if (mounted) {

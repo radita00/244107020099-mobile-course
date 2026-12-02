@@ -130,12 +130,17 @@ class GeminiAiService implements AiService {
         options: Options(
           responseType: ResponseType.stream,
           headers: {'x-goog-api-key': key, 'Content-Type': 'application/json'},
-          receiveTimeout: const Duration(seconds: 60),
+          receiveTimeout: const Duration(seconds: 120),
+          sendTimeout: const Duration(seconds: 60),
           validateStatus: (_) => true,
         ),
       );
     } on DioException catch (error) {
-      throw AiServiceException('Gagal menghubungi layanan AI', cause: error);
+      final detail = error.message == null ? '' : ': ${error.message}';
+      throw AiServiceException(
+        'Gagal menghubungi layanan AI (${error.type.name}$detail)',
+        cause: error,
+      );
     }
 
     final status = response.statusCode ?? 0;
