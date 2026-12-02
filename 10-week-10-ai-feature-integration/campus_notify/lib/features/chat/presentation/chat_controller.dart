@@ -133,11 +133,11 @@ class ChatController extends Notifier<ChatState> {
       final reason = error is AiServiceException
           ? error.message
           : 'layanan AI tidak tersedia';
-      _replace(
-        replyId,
-        'Gambar tidak bisa dibaca: $reason. Coba lagi saat online.',
+      _replace(replyId, 'Gambar gagal diproses: $reason');
+      state = state.copyWith(
+        isSending: false,
+        notice: 'Gambar gagal diproses. Coba kirim ulang.',
       );
-      state = state.copyWith(isSending: false, offline: true);
     }
   }
 

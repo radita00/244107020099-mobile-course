@@ -32,9 +32,12 @@ class GeminiAiService implements AiService {
   final FlutterSecureStorage _storage;
   final String model;
 
-  String get _url =>
+  /// Model lain yang dicoba kalau model utama penuh (503) atau kena limit.
+  static const fallbackModels = ['gemini-3.6-flash', 'gemini-3.1-flash-lite'];
+
+  String _urlFor(String name) =>
       'https://generativelanguage.googleapis.com/v1beta/models/'
-      '$model:streamGenerateContent?alt=sse';
+      '$name:streamGenerateContent?alt=sse';
 
   Future<String?> readApiKey() => _storage.read(key: apiKeyName);
 
@@ -88,10 +91,34 @@ class GeminiAiService implements AiService {
       throw const AiServiceException('API key belum diatur');
     }
 
+    final names = <String>[model, ...fallbackModels.where((m) => m != model)];
+    Object? lastError;
+    for (final name in names) {
+      var emitted = false;
+      try {
+        await for (final chunk in _streamOnce(name, key, contents)) {
+          emitted = true;
+          yield chunk;
+        }
+        return;
+      } on AiServiceException catch (error) {
+        lastError = error;
+        // Jangan ulang kalau jawaban sudah terlanjur tampil di layar.
+        if (emitted || !error.retryable) rethrow;
+      }
+    }
+    throw lastError ?? const AiServiceException('Layanan AI tidak tersedia');
+  }
+
+  Stream<String> _streamOnce(
+    String name,
+    String key,
+    List<Map<String, dynamic>> contents,
+  ) async* {
     final Response<ResponseBody> response;
     try {
       response = await _dio.post<ResponseBody>(
-        _url,
+        _urlFor(name),
         data: {
           'systemInstruction': {
             'parts': [
@@ -117,6 +144,7 @@ class GeminiAiService implements AiService {
       final detail = body == null ? '' : await _errorDetail(body);
       throw AiServiceException(
         'Layanan AI menolak permintaan (HTTP $status)$detail',
+        retryable: status == 429 || status >= 500,
       );
     }
 

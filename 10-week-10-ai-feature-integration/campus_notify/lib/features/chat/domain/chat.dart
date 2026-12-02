@@ -73,10 +73,13 @@ abstract interface class AiService {
 }
 
 class AiServiceException implements Exception {
-  const AiServiceException(this.message, {this.cause});
+  const AiServiceException(this.message, {this.cause, this.retryable = false});
 
   final String message;
   final Object? cause;
+
+  /// `true` kalau percobaan ulang (model lain) masuk akal: 429/5xx.
+  final bool retryable;
 
   @override
   String toString() => message;

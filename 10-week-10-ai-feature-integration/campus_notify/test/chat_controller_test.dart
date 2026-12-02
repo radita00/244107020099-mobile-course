@@ -154,7 +154,7 @@ void main() {
         );
 
     final state = container.read(chatControllerProvider);
-    expect(state.messages.last.text, contains('Gambar tidak bisa dibaca'));
-    expect(state.offline, isTrue);
+    expect(state.messages.last.text, contains('Gambar gagal diproses'));
+    expect(state.offline, isFalse);
   });
 }
