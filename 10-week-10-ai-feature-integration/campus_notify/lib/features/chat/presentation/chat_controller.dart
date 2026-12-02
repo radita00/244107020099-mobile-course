@@ -11,6 +11,7 @@ class ChatState {
     this.isSending = false,
     this.offline = false,
     this.notice,
+    this.retry,
   });
 
   final List<ChatMessage> messages;
@@ -18,17 +19,23 @@ class ChatState {
   final bool offline;
   final String? notice;
 
+  /// Aksi untuk mengulang permintaan terakhir yang gagal.
+  final Future<void> Function()? retry;
+
   ChatState copyWith({
     List<ChatMessage>? messages,
     bool? isSending,
     bool? offline,
     String? notice,
+    Future<void> Function()? retry,
+    bool clearRetry = false,
   }) {
     return ChatState(
       messages: messages ?? this.messages,
       isSending: isSending ?? this.isSending,
       offline: offline ?? this.offline,
       notice: notice ?? this.notice,
+      retry: clearRetry ? null : (retry ?? this.retry),
     );
   }
 }
@@ -71,7 +78,11 @@ class ChatController extends Notifier<ChatState> {
 
     try {
       await _collect(replyId, ref.read(geminiAiServiceProvider).ask(text));
-      state = state.copyWith(isSending: false, offline: false);
+      state = state.copyWith(
+        isSending: false,
+        offline: false,
+        clearRetry: true,
+      );
     } catch (error) {
       _replace(replyId, '');
       try {
@@ -79,6 +90,7 @@ class ChatController extends Notifier<ChatState> {
         state = state.copyWith(
           isSending: false,
           offline: true,
+          clearRetry: true,
           notice: 'Layanan AI tidak tersedia ($error). Memakai mode offline.',
         );
       } catch (_) {
@@ -86,7 +98,11 @@ class ChatController extends Notifier<ChatState> {
           replyId,
           'Layanan AI dan data lokal tidak tersedia. Coba lagi nanti.',
         );
-        state = state.copyWith(isSending: false, offline: true);
+        state = state.copyWith(
+          isSending: false,
+          offline: true,
+          retry: () => send(text),
+        );
       }
     }
   }
@@ -128,17 +144,27 @@ class ChatController extends Notifier<ChatState> {
             .read(geminiAiServiceProvider)
             .askWithImage(bytes: bytes, mimeType: _mimeType(path), task: task),
       );
-      state = state.copyWith(isSending: false, offline: false);
-    } catch (error) {
-      final reason = error is AiServiceException
-          ? error.message
-          : 'layanan AI tidak tersedia';
-      _replace(replyId, 'Gambar gagal diproses: $reason');
       state = state.copyWith(
         isSending: false,
-        notice: 'Gambar gagal diproses. Coba kirim ulang.',
+        offline: false,
+        clearRetry: true,
+      );
+    } catch (error) {
+      _replace(replyId, 'Gambar gagal diproses: ${_friendly(error)}');
+      state = state.copyWith(
+        isSending: false,
+        notice: 'Gambar gagal diproses. Ketuk "Coba lagi".',
+        retry: () => sendImage(bytes: bytes, path: path, task: task),
       );
     }
+  }
+
+  String _friendly(Object error) {
+    if (error is! AiServiceException) return 'layanan AI tidak tersedia';
+    if (error.retryable) {
+      return 'layanan AI sedang sibuk, coba lagi beberapa saat';
+    }
+    return error.message;
   }
 
   String _mimeType(String path) {

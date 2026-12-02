@@ -156,5 +156,28 @@ void main() {
     final state = container.read(chatControllerProvider);
     expect(state.messages.last.text, contains('Gambar gagal diproses'));
     expect(state.offline, isFalse);
+    expect(state.retry, isNotNull);
+  });
+
+  test('error 503 ditampilkan ramah dan bisa diulang', () async {
+    final container = _container(
+      primary: FakeAiService(
+        error: const AiServiceException('HTTP 503', retryable: true),
+      ),
+      fallback: FakeAiService(chunks: ['offline']),
+    );
+
+    await container
+        .read(chatControllerProvider.notifier)
+        .sendImage(
+          bytes: Uint8List.fromList([1]),
+          path: '/tmp/foto.jpg',
+          task: ImageTask.ocr,
+        );
+
+    final state = container.read(chatControllerProvider);
+    expect(state.messages.last.text, contains('sedang sibuk'));
+    expect(state.retry, isNotNull);
+    expect(state.offline, isFalse);
   });
 }

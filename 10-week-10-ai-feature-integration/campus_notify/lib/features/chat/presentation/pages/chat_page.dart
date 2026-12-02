@@ -168,6 +168,18 @@ class _ChatPageState extends ConsumerState<ChatPage> {
                         _ChatBubble(message: state.messages[index]),
                   ),
           ),
+          if (state.retry != null && !state.isSending)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  onPressed: state.retry,
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('Coba lagi'),
+                ),
+              ),
+            ),
           _ChatInput(
             controller: _input,
             isSending: state.isSending,
