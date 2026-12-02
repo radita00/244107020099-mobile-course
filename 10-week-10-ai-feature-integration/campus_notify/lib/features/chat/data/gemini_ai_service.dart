@@ -17,7 +17,7 @@ class GeminiAiService implements AiService {
   GeminiAiService({
     Dio? dio,
     FlutterSecureStorage? storage,
-    this.model = 'gemini-3.5-flash',
+    this.model = 'gemini-3.8-flash',
   }) : _dio = dio ?? Dio(),
        _storage = storage ?? const FlutterSecureStorage();
 
@@ -114,7 +114,10 @@ class GeminiAiService implements AiService {
     final status = response.statusCode ?? 0;
     final body = response.data;
     if (status != 200 || body == null) {
-      throw AiServiceException('Layanan AI menolak permintaan (HTTP $status)');
+      final detail = body == null ? '' : await _errorDetail(body);
+      throw AiServiceException(
+        'Layanan AI menolak permintaan (HTTP $status)$detail',
+      );
     }
 
     final lines = body.stream
@@ -128,6 +131,25 @@ class GeminiAiService implements AiService {
       if (payload.isEmpty || payload == '[DONE]') continue;
       final text = _textFromChunk(payload);
       if (text.isNotEmpty) yield text;
+    }
+  }
+
+  /// Mengambil `error.message` dari body error agar penyebabnya terlihat.
+  Future<String> _errorDetail(ResponseBody body) async {
+    try {
+      final text = await body.stream
+          .cast<List<int>>()
+          .transform(utf8.decoder)
+          .join();
+      final decoded = jsonDecode(text);
+      final error = _asMap(decoded)?['error'];
+      final message = _asMap(error)?['message'];
+      if (message is String && message.trim().isNotEmpty) {
+        return ': ${message.trim()}';
+      }
+      return '';
+    } catch (_) {
+      return '';
     }
   }
 
