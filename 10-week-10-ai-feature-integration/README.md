@@ -22,7 +22,7 @@ privasi.
 | Kuota harian | Maksimal 20 permintaan AI per hari, dihitung per tanggal |
 | Cache lokal | Pertanyaan yang sama dijawab dari cache tanpa memanggil API lagi |
 | Fallback offline | Saat API gagal atau kuota habis, teks dijawab dari data pengumuman lokal |
-| Error handling | 429/5xx pindah model otomatis, pesan ramah, tombol "Coba lagi" mengulang permintaan terakhir |
+| Error handling | 429/5xx/timeout pindah model otomatis (45 detik per model), pesan error satu baris, tombol "Coba lagi" hanya muncul kalau ketiga model gagal |
 
 ## Struktur folder
 
@@ -114,14 +114,14 @@ release tidak bisa menghubungi API).
 
 ## Hasil yang dicapai
 
-Uji manual di HP fisik (8 screenshot di [`screenshots/`](screenshots)):
+Uji manual di HP fisik (9 screenshot di [`screenshots/`](screenshots)):
 
 - chat teks menjawab dengan streaming;
-- OCR membacakan teks lembar soal dengan nomor dan pilihan jawaban utuh;
-- image understanding mendeskripsikan gambar dalam 2 kalimat;
+- OCR membacakan teks lembar soal dengan nomor dan pilihan jawaban utuh, dan membaca daftar isi modul codelab;
+- image understanding mendeskripsikan gambar dalam 2 kalimat (lembar soal, foto meja kerja);
 - pesan berisi NIK ditolak sebelum dikirim;
 - dialog izin muncul sebelum gambar dikirim;
-- HTTP 503 dari provider ditampilkan sebagai "layanan AI sedang sibuk" dan berhasil setelah "Coba lagi".
+- HTTP 503 dan `receiveTimeout` ditangani: pindah model otomatis, dan kalau semua gagal muncul satu baris pesan + "Coba lagi".
 
 ### Bukti mesin
 
@@ -129,27 +129,28 @@ Uji manual di HP fisik (8 screenshot di [`screenshots/`](screenshots)):
 
 ```
 Analyzing 2 items...
-No issues found! (ran in 43.6s)
+No issues found! (ran in 124.0s)
 ```
 
 `flutter test`:
 
 ```
-00:06 +50: All tests passed!
+00:07 +50: All tests passed!
 ```
 
 ### Screenshots
 
 | File | Isi |
 |---|---|
-| `Screenshot_2026-12-02-21-50-59-29_*.jpg` | Beranda dengan tombol AI di AppBar |
-| `Screenshot_2026-12-02-21-52-01-84_*.jpg` | Keadaan kosong halaman chat |
-| `Screenshot_2026-12-02-21-52-49-38_*.jpg` | Jawaban AI untuk pertanyaan teks |
-| `Screenshot_2026-12-02-21-53-17-92_*.jpg` | Notice penolakan pesan berisi NIK |
-| `Screenshot_2026-12-02-22-42-01-52_*.jpg` | Error 503 dari provider |
-| `Screenshot_2026-12-02-22-49-36-92_*.jpg` | Hasil OCR lembar soal |
-| `Screenshot_2026-12-02-22-53-46-65_*.jpg` | "Jelaskan gambar": 503 lalu berhasil setelah "Coba lagi" |
-| `Screenshot_2026-12-03-07-18-46-97_*.jpg` | Dialog izin sebelum gambar dikirim |
+| `01-home-tombol-ai.jpg` | Beranda dengan tombol AI di AppBar |
+| `02-chat-kosong.jpg` | Keadaan kosong halaman chat |
+| `03-chat-jawaban-teks.jpg` | Jawaban AI untuk pertanyaan teks |
+| `04-tolak-nik.jpg` | Notice penolakan pesan berisi NIK |
+| `05-error-503.jpg` | Error 503 dari provider |
+| `06-ocr-soal.jpg` | Hasil OCR lembar soal |
+| `07-jelaskan-gambar-coba-lagi.jpg` | "Jelaskan gambar": 503 lalu berhasil setelah "Coba lagi" |
+| `08-izin-privasi-gambar.jpg` | Dialog izin sebelum gambar dikirim |
+| `09-ocr-dan-jelaskan-gambar.jpg` | OCR daftar isi modul + "Jelaskan gambar" pada foto meja kerja, keduanya berhasil tanpa error |
 
 ## Refleksi
 

@@ -31,7 +31,7 @@ pakai saat uji manual:
 ada pengumuman apa?
 ```
 
-Output awal AI (verbatim, terlihat pada `screenshots/Screenshot_2026-12-02-21-52-49-38_*.jpg`):
+Output awal AI (verbatim, terlihat pada `screenshots/03-chat-jawaban-teks.jpg`):
 
 ```
 Halo! Saat ini ada pengumuman mengenai jadwal pengisian KRS dan informasi beasiswa terbaru untuk semester depan.
@@ -58,7 +58,7 @@ tanpa komentar tambahan.
 
 Gambar: foto lembar soal ujian (2 halaman, bagian akhir).
 
-Output awal AI (verbatim, `screenshots/Screenshot_2026-12-02-22-49-36-92_*.jpg`):
+Output awal AI (verbatim, `screenshots/06-ocr-soal.jpg`):
 
 ```
 29. Pada template matching OpenCV, nilai
@@ -94,7 +94,7 @@ langsung dibaca.
 Jelaskan isi gambar ini dalam Bahasa Indonesia, maksimal 2 kalimat.
 ```
 
-Output awal AI (verbatim, `screenshots/Screenshot_2026-12-02-22-53-46-65_*.jpg`):
+Output awal AI (verbatim, `screenshots/07-jelaskan-gambar-coba-lagi.jpg`):
 
 ```
 Gambar tersebut berisi lembar soal pilihan ganda mengenai mata kuliah pengolahan citra digital atau visi komputer. Soal-soal tersebut membahas topik teknis seperti template matching, deteksi tepi, dan operasi morfologi citra.
