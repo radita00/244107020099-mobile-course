@@ -100,7 +100,7 @@ void main() {
     expect(fallback.calls, 1);
     expect(state.offline, isTrue);
     expect(state.messages.last.text, 'Mode offline: ada 1 pengumuman.');
-    expect(state.notice, contains('mode offline'));
+    expect(state.notice, contains('data lokal'));
   });
 
   test('tidak mengirim pesan berisi data pribadi', () async {
@@ -177,7 +177,10 @@ void main() {
   test('error 503 ditampilkan ramah dan bisa diulang', () async {
     final container = _container(
       primary: FakeAiService(
-        error: const AiServiceException('HTTP 503', retryable: true),
+        error: const AiServiceException(
+          'Layanan AI sedang sibuk.',
+          retryable: true,
+        ),
       ),
       fallback: FakeAiService(chunks: ['offline']),
     );

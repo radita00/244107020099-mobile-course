@@ -107,15 +107,24 @@ perilaku yang saya inginkan untuk gambar soal ujian.
 ## 5. Output gagal yang ikut tercatat
 
 Pada percobaan pertama untuk gambar yang sama, model mengembalikan HTTP 503
-(`This model is currently experiencing high demand`). Yang tampil di aplikasi:
+(`This model is currently experiencing high demand`). Pesan yang tampil saat itu
+masih panjang:
 
 ```
 Gambar gagal diproses: layanan AI sedang sibuk, coba lagi beberapa saat
 ```
 
-Setelah menekan tombol "Coba lagi", permintaan yang sama (gambar dan tugas yang
-sama) berhasil dan menghasilkan output pada bagian 4. Bukti dua keadaan ini ada
-di satu screenshot yang sama.
+Setelah saya rapikan, pesan yang tampil hanya satu baris pendek dan detail
+teknis (status HTTP, tipe error Dio) masuk ke `debugPrint`:
+
+```
+Gambar gagal diproses. Layanan AI sedang sibuk.
+```
+
+Timeout dan koneksi putus juga tidak lagi menghentikan percobaan: ketiga model
+dicoba otomatis (45 detik per model), jadi pengguna tidak perlu menekan tombol
+apa pun untuk mendapatkan hasil. Tombol "Coba lagi" hanya muncul kalau ketiga
+model gagal.
 
 ## 6. Yang saya ubah dari saran AI
 

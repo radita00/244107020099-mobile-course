@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 import '../domain/chat.dart';
@@ -130,15 +130,16 @@ class GeminiAiService implements AiService {
         options: Options(
           responseType: ResponseType.stream,
           headers: {'x-goog-api-key': key, 'Content-Type': 'application/json'},
-          receiveTimeout: const Duration(seconds: 120),
+          receiveTimeout: const Duration(seconds: 45),
           sendTimeout: const Duration(seconds: 60),
           validateStatus: (_) => true,
         ),
       );
     } on DioException catch (error) {
-      final detail = error.message == null ? '' : ': ${error.message}';
+      debugPrint('Gemini gagal: ${error.type.name} ${error.message}');
       throw AiServiceException(
-        'Gagal menghubungi layanan AI (${error.type.name}$detail)',
+        _shortNetwork(error.type),
+        retryable: true,
         cause: error,
       );
     }
@@ -147,8 +148,9 @@ class GeminiAiService implements AiService {
     final body = response.data;
     if (status != 200 || body == null) {
       final detail = body == null ? '' : await _errorDetail(body);
+      debugPrint('Gemini HTTP $status$detail');
       throw AiServiceException(
-        'Layanan AI menolak permintaan (HTTP $status)$detail',
+        _shortHttp(status),
         retryable: status == 429 || status >= 500,
       );
     }
@@ -165,6 +167,23 @@ class GeminiAiService implements AiService {
       final text = _textFromChunk(payload);
       if (text.isNotEmpty) yield text;
     }
+  }
+
+  /// Pesan pendek untuk pengguna; detail teknis tetap di log.
+  String _shortNetwork(DioExceptionType type) {
+    return switch (type) {
+      DioExceptionType.receiveTimeout ||
+      DioExceptionType.sendTimeout => 'Layanan AI terlalu lama menjawab.',
+      DioExceptionType.connectionError ||
+      DioExceptionType.connectionTimeout => 'Koneksi ke layanan AI gagal.',
+      _ => 'Layanan AI tidak merespons.',
+    };
+  }
+
+  String _shortHttp(int status) {
+    if (status == 429 || status >= 500) return 'Layanan AI sedang sibuk.';
+    if (status == 401 || status == 403) return 'API key ditolak.';
+    return 'Layanan AI menolak permintaan.';
   }
 
   /// Mengambil `error.message` dari body error agar penyebabnya terlihat.

@@ -117,7 +117,7 @@ class ChatController extends Notifier<ChatState> {
       await _answerLocally(
         replyId,
         text,
-        'Layanan AI tidak tersedia ($error). Memakai mode offline.',
+        'Layanan AI tidak tersedia. Memakai data lokal.',
       );
     }
   }
@@ -206,22 +206,18 @@ class ChatController extends Notifier<ChatState> {
         clearRetry: true,
       );
     } catch (error) {
-      _replace(replyId, 'Gambar gagal diproses: ${_friendly(error)}');
+      _replace(replyId, 'Gambar gagal diproses. ${_friendly(error)}');
       state = state.copyWith(
         isSending: false,
-        notice: 'Gambar gagal diproses. Ketuk "Coba lagi".',
+        notice: 'Gambar gagal diproses.',
         retry: () => sendImage(bytes: bytes, path: path, task: task),
       );
     }
   }
 
-  String _friendly(Object error) {
-    if (error is! AiServiceException) return 'layanan AI tidak tersedia';
-    if (error.retryable) {
-      return 'layanan AI sedang sibuk, coba lagi beberapa saat';
-    }
-    return error.message;
-  }
+  String _friendly(Object error) => error is AiServiceException
+      ? error.message
+      : 'Layanan AI tidak tersedia.';
 
   String _mimeType(String path) {
     final extension = path.split('.').last.toLowerCase();
