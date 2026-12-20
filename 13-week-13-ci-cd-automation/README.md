@@ -62,15 +62,21 @@ Artefak build (`build/`) tidak di-commit — di CI file yang sama diunggah lewat
 
 ### Bukti run workflow di GitHub
 
-Belum ada — workflow harus di-push dulu. Setelah branch di-push dan PR dibuka, bukti
-berupa screenshot run hijau + artefak ditambahkan ke `screenshots/` dan bagian ini.
+- PR #8 (`da4baed`, `feat/week13-ci-cd-automation` → `develop`): `All checks have passed`
+  — `CI/CD Pipeline / verify` 1m, `Flutter CI / test-and-build` 7m.
+- Run `Flutter CI` #8 (id `49708869396`, event `pull_request`, workflow `flutter-ci.yml`):
+  status **Success**, durasi 7m 20s; job `test-and-build` 7m 16s.
+- Artefak `android-builds`: **74.5 MB**, digest
+  `sha256:66c055928b2c088ee52731cb45723c7ab359e199…` — berisi `app-release.apk` dan
+  `app-release.aab` (lihat `screenshots/actions-artifact.png`).
+- Screenshot bukti di-commit di `3849cd0` (PR #9).
 
 ## Screenshot
 
 | File | Isi |
 |---|---|
-| `screenshots/actions-ci-green.png` | Tab Actions, run `Flutter CI` hijau, semua step lulus |
-| `screenshots/actions-artifact.png` | Artefak `android-builds` berisi `app-release.apk` dan `app-release.aab` |
+| `screenshots/actions-ci-green.png` | PR #8: `All checks have passed` — `CI/CD Pipeline / verify` 1m, `Flutter CI / test-and-build` 7m, commit `da4baed` |
+| `screenshots/actions-artifact.png` | Run `Flutter CI` #8: Success 7m 20s, job `test-and-build` 7m 16s, artefak `android-builds` 74.5 MB |
 
 ## Cara menjalankan
 
