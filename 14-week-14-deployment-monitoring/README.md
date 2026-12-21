@@ -42,13 +42,13 @@ Hasil lokal: format 72 file 0 berubah, analyze No issues, 70 test lulus, AAB 52.
 2. Unggah `build/app/outputs/flutter-apk/app-release.apk` (APK, bukan AAB: unggah AAB ke App Distribution butuh app tertaut ke Google Play).
 3. Tambahkan tester (email sendiri), **Distribute**, lalu pasang lewat tautan undangan di HP.
 
-Detail lengkap dan status bukti ada di `docs/release-report.md`.
+Status: **selesai** — release `1.2.0 (3)` terdistribusi ke tester internal, terpasang di realme 8, dan dashboard Crashlytics/Analytics terverifikasi. Bukti screenshot ada di `screenshots/`; detail lengkap di `docs/release-report.md`.
 
 ## Telemetry
 
 - Analytics: event `announcement_opened`, parameter `screen_name=detail`.
 - Crashlytics: error fatal Flutter/platform otomatis; build beta punya panel **Kirim error non-fatal** dan **Uji crash fatal**.
-- Aktifkan Crashlytics sekali di Firebase Console sebelum laporan masuk.
+- Crashlytics sudah diaktifkan di Firebase Console; laporan crash/non-fatal dari build beta masuk ke dashboard.
 
 ## Refleksi
 

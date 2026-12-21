@@ -7,7 +7,7 @@
 | Versi aplikasi (`versionName`) | `1.2.0` |
 | Build number (`versionCode`) | `3` (`1.2.0+3` di `pubspec.yaml`) |
 | Branch | `feat/week14-deployment-monitoring` |
-| Tag Git kandidat | `v1.2.0` (dibuat pada commit kode week 14) |
+| Tag Git kandidat | `v1.2.0` (dibuat setelah PR week 14 merge) |
 | AAB | `build/app/outputs/bundle/release/app-release.aab` — 52.1 MB — `sha256 16e639f4e0c6fbe9b51e3c4e9414cba88175348ca246401120ec6fb8f2ae3d0d` |
 | APK beta | `build/app/outputs/flutter-apk/app-release.apk` — 52.3 MB — `sha256 c35b925eb7dedf4f6d52a8e82dec3bb275dd7a9bea583f3cce25d65f1cfbddf1` |
 | Signing | debug keystore template Flutter (`signingConfig = signingConfigs.getByName("debug")`) |
@@ -60,7 +60,11 @@ Uji pasang lokal lewat `adb` sebelum distribusi:
   3. Tambahkan tester (email sendiri), klik **Distribute**.
   4. Di HP: buka tautan undangan → pasang **App Tester** → instal build `1.2.0 (3)`.
 
-Status bukti distribusi: **belum** — screenshot menyusul setelah langkah manual di atas (`screenshots/app-distribution-release.png`, `screenshots/beta-installed.png`).
+Status bukti distribusi: **selesai**.
+
+- Release `1.2.0 (3)` diunggah 21 Desember 2026 pukul 22:51:07 UTC+7 ke Firebase App Distribution, satu tester internal (pemilik repo).
+- Undangan diterima tester dan build dipasang lewat App Tester di realme 8 (`RMX3085`), Android 13.
+- Bukti: `screenshots/appdistribution-release.png`, `screenshots/appdistribution-distributed.png`, `screenshots/appdistribution-accepted.png` (email tester disamarkan).
 
 ## 4. Telemetry
 
@@ -84,17 +88,23 @@ Catatan konfigurasi: `flutterfire configure` tidak dijalankan karena Firebase CL
 
 ### Verifikasi dashboard
 
-Status: **belum** — menunggu langkah manual (aktifkan Crashlytics, pasang build beta, kirim error non-fatal, picu crash, buka detail pengumuman). Bukti: `screenshots/crashlytics-issues.png`, `screenshots/analytics-event.png`.
+Status: **terverifikasi** pada build beta `1.2.0 (3)` di realme 8 (`RMX3085`), Android 13.
+
+- **Crash fatal:** issue `d2.run` (`io.flutter.plugins.firebase.crashlytics.FirebaseCrashlyticsTestCrash`) muncul 1 event / 1 user, versi `1.2.0 (3)`, perangkat `RMX3085`, Android 13, waktu 21 Desember 2026 23:06:29. Stack trace menampilkan `d2.run`, `Handler.handleCallback`, `ZygoteInit.main`. Crash-free users 0%, crash-free sessions 80% pada rentang 7 hari 16–22 Desember 2026.
+- **Non-fatal:** issue `Telemetry.recordTestNonFatal` di `package:campus_notify/core/telemetry.dart:32` muncul 1 event / 1 user, versi `1.2.0`.
+- **Analytics:** Firebase DebugView menampilkan `announcement_opened` 5 event, `screen_view` 5, `user_engagement` 4, `session_start` 1 (total 15 event dalam 30 menit terakhir); GA4 Realtime menampilkan 1 pengguna aktif.
+- Catatan: data Analytics sempat tidak terkirim karena Private DNS HP memakai `dns.adguard.com` yang memblokir `app-measurement.com` (resolve ke `127.0.0.1`). Setelah Private DNS dimatikan sementara, event terkirim; Private DNS dikembalikan ke `dns.adguard.com` setelah verifikasi.
+- Bukti: `screenshots/crashlytics-overview.png`, `screenshots/crashlytics-issues.png`, `screenshots/crashlytics-issue.png`, `screenshots/crashlytics-issue-detail.png`, `screenshots/crashlytics-stacktrace.png`, `screenshots/crashlytics-nonfatal.png`, `screenshots/analytics-debugview.png`, `screenshots/analytics-realtime.png`.
 
 ## 5. Hasil uji di perangkat
 
 | Skenario | Langkah | Hasil diharapkan | Hasil aktual |
 | --- | --- | --- | --- |
-| Pasang build beta | instal via App Distribution / `adb install -r` | aplikasi terpasang, versi `1.2.0 (3)` | `adb`: terpasang, `versionName=1.2.0`, `versionCode=3` (App Distribution: belum) |
-| Jalankan aplikasi | buka aplikasi | sampai halaman login tanpa crash | jalan, proses hidup, tanpa `FATAL EXCEPTION` di `logcat` |
-| Event Analytics | buka salah satu detail pengumuman | event `announcement_opened` muncul di dashboard | belum diverifikasi |
-| Error non-fatal | tekan **Kirim error non-fatal** di panel uji | issue non-fatal muncul di Crashlytics dengan versi `1.2.0 (3)` | belum diverifikasi |
-| Crash fatal | tekan **Uji crash fatal** | aplikasi tertutup, issue fatal muncul di Crashlytics | belum diverifikasi |
+| Pasang build beta | instal via App Distribution / `adb install -r` | aplikasi terpasang, versi `1.2.0 (3)` | terpasang via App Tester; `adb`: `versionName=1.2.0`, `versionCode=3` |
+| Jalankan aplikasi | buka aplikasi, login | sampai halaman utama tanpa crash | login berhasil, halaman **Daftar Pengumuman** tampil (4 pengumuman), status FCM aktif |
+| Event Analytics | buka salah satu detail pengumuman | event `announcement_opened` muncul di dashboard | terverifikasi di DebugView (`announcement_opened` 5) dan GA4 Realtime (1 pengguna aktif) |
+| Error non-fatal | tekan **Kirim error non-fatal** di panel uji | issue non-fatal muncul di Crashlytics dengan versi `1.2.0 (3)` | terverifikasi: `Telemetry.recordTestNonFatal`, 1 event / 1 user, versi `1.2.0` |
+| Crash fatal | tekan **Uji crash fatal** | aplikasi tertutup, issue fatal muncul di Crashlytics | terverifikasi: `d2.run`, 1 event / 1 user, versi `1.2.0 (3)`, stack trace lengkap |
 
 ## 6. Temuan
 
@@ -102,20 +112,19 @@ Status: **belum** — menunggu langkah manual (aktifkan Crashlytics, pasang buil
 2. Panggilan `FirebaseAnalytics`/`FirebaseCrashlytics` melempar error di widget test (tidak ada channel platform). Dibungkus `try/catch`; 70 test tetap lulus dan `AnnouncementPage` yang kini memicu event tetap teruji lewat test error state yang ada.
 3. AAB tidak bisa diunggah ke App Distribution tanpa menautkan app ke Google Play; distribusi beta memakai APK.
 4. Build release masih ditandatangani debug keystore; belum ada release keystore karena tidak ada Play Console dan kunci tidak boleh masuk repo.
+5. Analytics sempat kosong karena Private DNS HP (`dns.adguard.com`) memblokir `app-measurement.com` sampai resolve ke `127.0.0.1`. Bukan bug aplikasi; event terkirim setelah Private DNS dimatikan sementara. Private DNS dikembalikan setelah verifikasi.
 
 ## 7. Dampak dan keputusan rilis
 
 - Dampak saat ini: terbatas pada satu tester internal; belum ada pengguna luas.
-- Keputusan: **lanjut ke pengujian beta terbatas** (build `1.2.0+3`), belum memperluas distribusi sampai dashboard Crashlytics/Analytics terverifikasi dan alur utama lolos di perangkat tester.
+- Keputusan: **lanjut ke pengujian beta terbatas** (build `1.2.0+3`). Dashboard Crashlytics/Analytics sudah terverifikasi dan alur utama lolos di perangkat tester; distribusi belum diperluas ke pengguna luar.
 - Kriteria menahan perluasan: crash fatal di alur utama (login, daftar, detail, chat), crash-free users/sessions turun, atau laporan tester yang bisa direproduksi. Jika terjadi, alasan, bukti, penanggung jawab, dan versi perbaikan dicatat di laporan ini sebelum build berikutnya.
 
 ## 8. Langkah berikutnya
 
-1. Aktifkan Crashlytics untuk app Android di Firebase Console.
-2. Distribusikan APK beta lewat App Distribution dan pasang di HP tester.
-3. Picu event Analytics, error non-fatal, dan crash fatal; periksa dashboard (event, versi `1.2.0 (3)`, perangkat `realme 8`, stack trace, tanpa data pribadi).
-4. Lengkapi bagian 3–5 laporan dengan bukti screenshot dan hasil uji.
-5. Push branch, buka PR (CI `week14-verify`), merge, lalu tag `v1.2.0`.
+1. Commit perubahan laporan dan screenshot.
+2. Push branch `feat/week14-deployment-monitoring`, buka PR, dan tunggu CI `week14-verify` hijau.
+3. Merge ke `develop`, lalu buat tag `v1.2.0` pada commit kode week 14.
 
 ## 9. Penggunaan AI, penyamaran log, dan verifikasi
 
