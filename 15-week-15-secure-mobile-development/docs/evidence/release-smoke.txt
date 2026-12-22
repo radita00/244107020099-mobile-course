@@ -1,0 +1,30 @@
+# Release APK smoke test
+
+Perangkat: realme 8 (RMX3085), Android 13 (API 33).
+APK: `build/app/outputs/flutter-apk/app-release.apk` (18.1 MB, build `--obfuscate --split-debug-info=build/symbols`).
+
+```text
+$ adb install -r build/app/outputs/flutter-apk/app-release.apk
+Performing Streamed Install
+Success
+
+$ adb shell am start -n com.example.campus_notify/.MainActivity
+Starting: Intent { cmp=com.example.campus_notify/.MainActivity }
+
+$ adb shell dumpsys activity activities | grep topResumedActivity
+topResumedActivity=ActivityRecord{... u0 com.example.campus_notify/.MainActivity ...}
+
+$ adb shell dumpsys package com.example.campus_notify | grep flags=
+flags=[ HAS_CODE ALLOW_CLEAR_USER_DATA ]
+# tidak ada DEBUGGABLE pada build release
+
+$ adb shell uiautomator dump /sdcard/window.xml
+$ adb shell cat /sdcard/window.xml | grep -o 'content-desc="[^"]*"'
+content-desc="Campus Notify"
+content-desc="Daftar Pengumuman"
+content-desc="Pengumuman perkuliahan..."
+content-desc="Status FCM: Notifikasi aktif; terhubung ke pengumuman"
+content-desc="Token: [DISAMARKAN]"
+```
+
+Catatan: token FCM pada output asli disamarkan; screenshot release tidak disimpan di repo (screenshot bukti memakai build debug yang tokennya sudah ditutup kotak hitam).

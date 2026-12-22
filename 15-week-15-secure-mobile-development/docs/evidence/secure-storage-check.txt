@@ -1,0 +1,35 @@
+Week 15 - dynamic secure storage check
+Device: realme 8 (RMX3085), Android 13, debug build
+Package: com.example.campus_notify
+
+$ adb shell run-as com.example.campus_notify ls shared_prefs
+FlutterSecureKeyStorage.xml
+FlutterSecureStorage.xml
+FlutterSecureStorageConfiguration:FlutterSecureStorage.xml
+com.google.android.gms.appid.xml
+com.google.android.gms.measurement.prefs.xml
+com.google.firebase.crashlytics.xml
+com.google.firebase.messaging.xml
+io.flutter.firebase.messaging.callback.xml
+io.flutter.plugins.firebase.messaging.permissions.xml
+notification_plugin_cache.xml
+
+$ adb shell run-as com.example.campus_notify ls shared_prefs/FlutterSharedPreferences.xml
+ls: shared_prefs/FlutterSharedPreferences.xml: No such file or directory
+
+$ adb shell run-as com.example.campus_notify cat shared_prefs/FlutterSecureStorage.xml
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <string name="VGhpcyBpcyB0aGUgcHJlZml4IGZvciBhIHNlY3VyZSBzdG9yYWdlCg_refresh_token">[CIPHERTEXT_DISAMARKAN]</string>
+    <string name="VGhpcyBpcyB0aGUgcHJlZml4IGZvciBhIHNlY3VyZSBzdG9yYWdlCg_access_token">[CIPHERTEXT_DISAMARKAN]</string>
+</map>
+
+$ adb shell run-as com.example.campus_notify cat 'shared_prefs/FlutterSecureStorageConfiguration:FlutterSecureStorage.xml'
+<?xml version='1.0' encoding='utf-8' standalone='yes' ?>
+<map>
+    <string name="FlutterSecureSAlgorithmStorage">AES_GCM_NoPadding</string>
+    <string name="FlutterSecureSAlgorithmKey">RSA_ECB_OAEPwithSHA_256andMGF1Padding</string>
+</map>
+
+
+Catatan: nilai ciphertext pada output asli diganti placeholder agar tidak ada token (meski terenkripsi) yang ikut tersimpan di repo.
